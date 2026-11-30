@@ -26,8 +26,8 @@ tE_in = 1.5 # arcsec
 z_lens = 0.2
 n_smpl = int(1e7)
 
-kwargs_source_pos = {"center_x":1e-9,
-                      "center_y":0.2} # shifted source
+kwargs_source_pos = {"center_x":0.2,
+                      "center_y":0.} # shifted source
 
 # this is the only one we should be fine loading
 from nazgul.Modelling.lib_models  import plot_model_plot

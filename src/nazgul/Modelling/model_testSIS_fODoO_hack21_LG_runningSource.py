@@ -315,8 +315,9 @@ if __name__=="__main__":
 
 
         indexes_gLOS = param_mcmc.index("gamma1_los_lens1"),param_mcmc.index("gamma2_los_lens1")
-        distr  =  np.asarray(mc_sample)[:,indexes_gLOS].T
-        gamma_los_tension = tension_multidim(distr,true_value_list)
+        distr_gLOS  =  np.asarray(mc_sample)[:,indexes_gLOS].T
+        true_value_list_gLOS = [kw_gamma_los_true["gamma1_los"],kw_gamma_los_true["gamma2_los"]]
+        gamma_los_tension = tension_multidim(distr_gLOS,true_value_list_gLOS)
         print("Tension :",gamma_los_tension)
         result_tension.append([i,pos_x_source_i,gamma_los_tension])
 
