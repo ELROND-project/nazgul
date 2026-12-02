@@ -6,6 +6,8 @@ Simulate an image with SIS and try to model it - leave gamma OD and omega LOS fr
 
 Aim: 
 ! equivalent to model_testSIS_fODoO_hack2_1_mvS_LargerGamma but in nazgul !
+henceforth
+model_REF = model_testSIS_fODoO_hack2_1_mvS_LargerGamma
 """
 import sys
 import argparse
@@ -46,10 +48,83 @@ kw_los_gal = {"lens_model_list": ["LOS"],
 lensfuel_los_gal_optimistic_band_largeLOS = LensFuel("LOSGal_optimisticObs_largeLOS",
                                             band_obs = band_obs_optimistic,
                                             kwargs_add_lenses=kw_los_gal)
+# handle for external programs
+lensfuel = lensfuel_los_gal_optimistic_band_largeLOS
 
-from nazgul.Modelling.model_testSIS import n_smpl,tE_in,z_lens
-from nazgul.Modelling.model_testSIS_freegOD import create_SIS_gallens,kw_model
+from nazgul.Modelling.model_testSIS import create_SIS_gallens,n_smpl,tE_in,z_lens
 
+lens_model_list   = ['SIS','LOS_MINIMAL']
+source_model_list = ["SERSIC_ELLIPSE"]
+
+def get_kwargs_params(lens):
+    # this is 1:1 with model_REF, just made to match the code
+    kw_prms_lens_init = [{'theta_E': 1.7,
+        'center_x': 0.0,
+        'center_y': 0.0},
+       {'gamma1_los': 0,
+        'gamma2_los': 0,
+        'gamma1_od': 0.0,
+        'gamma2_od': 0.0,
+        'omega_los': 0.0}]
+    kw_prms_lens_sigma = [{'theta_E': 0.3, 'center_x': 0.1, 'center_y': 0.1},
+       {'gamma1_los': 0.1,
+        'gamma2_los': 0.1,
+        'gamma1_od': 0.1,
+        'gamma2_od': 0.1,
+        'omega_los': 0.0005}]
+    kw_prms_lens_fix = [{}, {'kappa_od': 0.0, 'kappa_los': 0.0, 'omega_od': 0.0}]
+    kw_prms_lens_min = [{'theta_E': 0.0, 'center_x': -10.0, 'center_y': -10.0},
+       {'gamma1_los': -0.5,
+        'gamma2_los': -0.5,
+        'gamma1_od': -0.5,
+        'gamma2_od': -0.5,
+        'omega_los': -0.002}]
+    
+    kw_prms_lens_max = [{'theta_E': np.float64(4.379109991947686),
+        'center_x': 10.0,
+        'center_y': 10.0},
+       {'gamma1_los': 0.5,
+        'gamma2_los': 0.5,
+        'gamma1_od': 0.5,
+        'gamma2_od': 0.5,
+        'omega_los': 0.002}]
+    
+    kw_params_lens = kw_prms_lens_init,kw_prms_lens_sigma,kw_prms_lens_fix,kw_prms_lens_min,kw_prms_lens_max
+    
+    kw_prms_source_init =  [{'R_sersic': 0.03,
+                            'n_sersic': 1.0,
+                            'e1': 0.0,
+                            'e2': 0.0,
+                            'center_x': 0.0,
+                            'center_y': 0.2}]
+    kw_prms_source_sigma=   [{'R_sersic': 0.1,
+                            'n_sersic': 0.5,
+                            'e1': 0.2,
+                            'e2': 0.2,
+                            'center_x': 0.1,
+                            'center_y': 0.1}]
+    kw_prms_source_fix =  [{}]
+    kw_prms_source_min =   [{'R_sersic': 0.001,
+                            'e1': -0.5,
+                            'e2': -0.5,
+                            'n_sersic': 0.5,
+                            'center_x': -10,
+                            'center_y': -10}]
+    kw_prms_source_max= [{'R_sersic': 10,
+                        'e1': 0.5,
+                        'e2': 0.5,
+                        'n_sersic': 5.0,
+                        'center_x': 10,
+                        'center_y': 10}]
+    
+    kw_params_source = kw_prms_source_init,kw_prms_source_sigma,kw_prms_source_fix,kw_prms_source_min,kw_prms_source_max
+    kwargs_params = {'lens_model': kw_params_lens,
+                    'source_model': kw_params_source}
+    return kwargs_params
+
+kw_model = {"lens_model_list":lens_model_list,
+            "source_model_list":source_model_list,
+            "get_kwargs_params":get_kwargs_params}
 
 if __name__=="__main__":
     from nazgul.Modelling.lib_models import setup_lens,get_res_dir,model_lens,n_it_std,n_burn_std,n_run_std,n_part_std
@@ -92,12 +167,11 @@ if __name__=="__main__":
     res_dir = get_res_dir(res_dir_base,simsuite,sim,
                           subsim=subsim,run_type=run_type)
     
-    lens_sys = create_SIS_gallens(n_smpl=n_smpl_SIS)
+    lens_sys = create_SIS_gallens(n_smpl=n_smpl_SIS,reload=reload_SIS)
     lens_sys.unpack()
-    lens2model = LensSystem.from_GalLens(lens_sys,lensFuel=lensfuel_los_gal_optimistic_band)
+    lens2model = LensSystem.from_GalLens(lens_sys,lensFuel=lensfuel_los_gal_optimistic_band_largeLOS)
     # the SIS has no radial CC, so the sampling of the source pos fails
     # we can trick it by defining it a priori
-    # can't be 0,0 exactly as it would trigger an error :
     kwargs_source_pos = {"center_x":0.2, # move source pos
                          "center_y":0}
     lens2model.kwargs_source = kwargs_source_default|kwargs_source_pos
