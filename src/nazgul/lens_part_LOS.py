@@ -17,3 +17,9 @@ def get_kw_los(kw_los_path=kw_los_path,index=0,wrap_around=True):
         index = index%len(list_los)
     kw_los = list_los[index]
     return kw_los
+
+
+def get_kw_LOS_minimal(kw_LOS):
+    gamma1_los = kw_LOS["gamma1_od"] +kw_LOS["gamma1_os"] -kw_LOS["gamma1_ds"]  
+    gamma2_los = kw_LOS["gamma2_od"] +kw_LOS["gamma2_os"] -kw_LOS["gamma2_ds"]  
+    return dict(gamma1_los=gamma1_los,gamma2_los=gamma2_los)

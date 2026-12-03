@@ -68,10 +68,6 @@ def setup_lens(lens,
     lens.setup(verbose=verbose)
     
     lens.model_res_dir = model_res_dir
-    # Note: the following is only used for plotting
-    # and mask definition (to find the bright center of the image)
-    lens.image_true = lens.true_image()
-    
     if verbose:
         print(f"Saving modelling results in {lens.model_res_dir}") 
     # For conveniency, but likely not the best idea: -> it's not bad if we don't change the map
@@ -89,7 +85,7 @@ def setup_lens(lens,
     #lens.kwargs_lens = lens.gallens.kwargs_lens
     if _plot:
         gal_plot = deepcopy(lens.gallens)
-        gal_plot.image_sim = lens.image_true
+        gal_plot.image_sim = lens.true_image()
         plot_all(gal_plot,skip_caustic=True)
         
     # create link to gallens and lens_sis 
@@ -152,7 +148,7 @@ def get_lens_mask(lens,image_obs,mask_center=True,plot_mask=True):
         plt.close()
         plt.close("all")
         kw_extents = lens.gallens.kw_extents
-        image_true  = lens.image_true
+        image_true  = lens.true_image()
         extent_arcsec = kw_extents["extent_arcsec"]
         kw_plot = {"cmap":"hot","extent":extent_arcsec,"origin":"lower"}
         fig,axes = plt.subplots(2,2, figsize=(10, 10))
@@ -194,8 +190,11 @@ def get_lens_mask(lens,image_obs,mask_center=True,plot_mask=True):
     return mask_LD
 
 def add_gaussian_tE_prior(lens,kwargs_likelihood,sig_tE=0.5):
-    print("Adding gaussian prior for the theta_E")
     tE = lens.gallens.thetaE.value
+    return _add_gaussian_tE_prior(tE,kwargs_likelihood,sig_tE=sig_tE)
+    
+def _add_gaussian_tE_prior(tE,kwargs_likelihood,sig_tE=0.5):
+    print("Adding gaussian prior for the theta_E")
     print(f"centered on 'true_value' tE={np.round(tE,3)} and sigma={np.round(sig_tE,3)}")
     kwargs_likelihood["prior_lens"] = [[0,"theta_E",tE,sig_tE]]
     return kwargs_likelihood
