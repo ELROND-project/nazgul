@@ -412,12 +412,23 @@ def  _get_min_z_source_thresh_DsDds(z_source_range,thresh_DsDds,cosmo,z_d):
         return np.nan
     abs_diff     = np.abs(diff)
     z_source_min = z_source_range[abs_diff.argmin()]
+    # iterate if the sampling is too sparse
+    if np.mean(np.diff(z_source_range))>0.02:
+        z_source_range = np.linspace(z_source_min-0.02*2,z_source_min+0.02*2,len(z_source_range))
+        z_source_min = _get_min_z_source_thresh_DsDds(z_source_range,thresh_DsDds,cosmo,z_d)
     return z_source_min    
 
-def _get_z_source_range(z_lens,z_source_max,n=100,dz=0.01):
+def _get_z_source_range(z_lens,z_source_max,n=1000,dz=0.01):
+    """
     if np.isinf(z_source_max):
         print("Edge case - z_source_max = inf, we set the range of redshift to be = [np.inf]")
         return [np.inf]
+    """
+    if z_source_max>10:
+        warnings.warn("Hard-capped the maximum z_source to 10")
+        # if the z_source_max is too large, we risk to undersample the z_source_range
+        # after z>10, it's unlikely
+        z_source_max = 10
     return np.linspace(z_lens+dz,z_source_max,n)
 
 def _get_min_z_source(cosmo,z_lens,thresh_DsDds,z_source_max,verbose=True):
