@@ -14,6 +14,7 @@ Simulate an image with SIS and try to model it - leave gamma OD and omega LOS fr
 import sys,os
 import dill
 import argparse
+import warnings
 import numpy as np
 from pathlib import Path
 from warnings import warn
@@ -24,6 +25,7 @@ from nazgul.Modelling.pathfinder import model_res_base
 
 from nazgul.lib_stat import tension_multidim
 from nazgul.MountDoom.cracks_of_doom import kwargs_source_default
+from python_tools.tools_WOI import workin_on_it, set_workin_on_it, is_someone_workin_on_it
 
 # this is the only one we should be fine loading -> long to load and not used
 #from nazgul.Modelling.lib_models  import plot_model_plot
@@ -173,25 +175,42 @@ if __name__=="__main__":
 
     for i,pos_x_source_i in enumerate(pos_x_source):
         print(i)
-        
         lens_sys = Hack_Gallens_EPL()
         lens2model = LensSystem.from_GalLens(lens_sys,lensFuel=lensfuel_los_gal_optimistic_band_largeLOS)
         # the SIS has no radial CC, so the sampling of the source pos fails
         # we can trick it by defining it a priori
         # can't be 0,0 exactly as it would trigger an error :
         kwargs_source_pos = {"center_x":pos_x_source_i,
-                          "center_y":1e-9} 
+                             "center_y":1e-9} 
         lens2model.kwargs_source = kwargs_source_default|kwargs_source_pos
-        lens2model.setup(reload=False)
         
+        print("We ignore the kwargs_truth in order to avoid issues when re-defining the lens_system")
+        
+        lens2model._ignore_truth = True #flag to avoid issue with 
+        lens2model.setup(reload=False)
         lens = setup_lens(lens=lens2model,
                           res_dir=res_dir,
-                          check_if_workin_on_it=check_if_workin_on_it,
-                          overwrite=overwrite_results)   
+                          check_if_workin_on_it=False,
+                          overwrite=overwrite_results)  
+
+        # check if workin on it done by hand
+        #############
+        model_res_dir_run_i = f"{res_dir}/snap_0_hack_galaxy/runs_{i}/"
         # create subdir where to store the runs
-        model_res_dir_run_i = f"{lens.model_res_dir}/runs_{i}/"
         mkdir(model_res_dir_run_i)
         lens.model_res_dir = model_res_dir_run_i
+
+        # verify that no-one is working on it
+        if check_if_workin_on_it:
+            if is_someone_workin_on_it(model_res_dir_run_i):
+                warnings.warn(f"This lens, {lens.name} is being worked on, skipping - if not, delete the WOI.dll file:\n{model_res_dir_run_i}/WOI.dll") 
+                continue       
+        set_workin_on_it(model_res_dir_run_i,wrk = workin_on_it)
+    
+        #############
+
+        # Model
+        ######
         model_lens(lens,kw_model_EPL,
                    n_it   = n_it,
                    n_part = n_part,
@@ -199,6 +218,9 @@ if __name__=="__main__":
                    n_run  = n_run,
                    mask_center=mask_center,              
                    gauss_tE_prior=gauss_tE_prior)
+    print("Success")
+"""
+        
         # impractical but oh well
         emcee_path = f'{lens.model_res_dir}/emcee_chain.dll'
         emcee = load_whatever(emcee_path)
@@ -212,11 +234,10 @@ if __name__=="__main__":
         print("Tension :",gamma_los_tension)
         result_tension.append([i,pos_x_source_i,gamma_los_tension])
 
-        warn("VERY CASE SPECIFIC SOLUTION - BE CAREFUL!")
-        print("we delete the kwargs_truth in order to avoid issues when re-defining the lens_system")
-        os.remove(lens.path_kw_truths)
+
         
     nm_results_tension = f'{Path(model_res_dir_run_i).parent}/result_tension.dll'
     with open(nm_results_tension,"wb") as f:
         dill.dump(result_tension,f)
     print(f"Saved {nm_results_tension}")
+"""

@@ -56,32 +56,33 @@ class Hack_Gal_EPL():
     gamma = 1.9
     e1    = 0.1
     e2    = -0.2
-    
-class Hack_Gallens():
+
+
+class Hack_Gallens_from_gallens():
     Gal = Hack_Gal()
-    def __init__(self):
-        self.cosmo = cosmo
-        self.deltaPix = deltaPix
-        self.arcXkpc = arcXkpc
-        self.pixel_num = pixel_num
-        self.radius  =  radius
-        self.thetaE  = thetaE
+    def __init__(self,gallens):
+        self.cosmo = gallens.cosmo
+        self.deltaPix = gallens.deltaPix
+        self.arcXkpc = gallens.arcXkpc
+        self.pixel_num = gallens.pixel_num
+        self.radius  =  gallens.radius
+        self.thetaE  = gallens.thetaE
         self.name = "hack_galaxy"
         self.proj_index = 0
-        self.z_lens = z_lens
-        self.z_source = z_source
-        self.z_source_min = z_source_min
-        self.z_source_max = z_source_max
-        self.kw_extents = kw_extents
+        self.z_lens = gallens.z_lens
+        self.z_source = gallens.z_source
+        self.z_source_min = gallens.z_source_min
+        self.z_source_max = gallens.z_source_max
+        self.kw_extents = gallens.kw_extents
         
-        self.pixel_num_padd = pixel_num_padd
-        self.kw_extents_padd = kw_extents_padd
+        self.pad_pix = gallens.pad_pix
+        self.pixel_num_padd = gallens.pixel_num_padd
+        self.kw_extents_padd = gallens.kw_extents_padd
 
         self._kw_lens_true = kw_lens_true_noLOS
         self._lenslist = ["SIS"]
         self._lensModel = LensModel(self._lenslist)
 
-        self.pad_pix = pad_pix
         self.alpha_map_padd = self._alpha_map(self._radec_padd)
         self.kappa_map_padd = self._kappa_map(self._radec_padd)
         self.psi_map_padd = self._psi_map(self._radec_padd)
@@ -158,6 +159,11 @@ class Hack_Gallens():
         return self._crop_padd(self.hessian_map_padd)
 
 
+class Hack_Gallens(Hack_Gallens_from_gallens):
+    def __init__(self):
+        super().__init__(gallens=gallens)
+        
+
 class Hack_Gallens_EPL(Hack_Gallens):
     def __init__(self):
         super().__init__()
@@ -170,6 +176,29 @@ class Hack_Gallens_EPL(Hack_Gallens):
         self._kw_lens_true = _kw_lens_true_EPL
         self._lenslist = ["EPL"]
         self._lensModel = LensModel(self._lenslist)
+        # must rerun this
+        self.alpha_map_padd = self._alpha_map(self._radec_padd)
+        self.kappa_map_padd = self._kappa_map(self._radec_padd)
+        self.psi_map_padd = self._psi_map(self._radec_padd)
+        self.hessian_map_padd = self._hessian(self._radec_padd)
+        # must rerun the property maps
+        self.alpha_map
+        self.kappa_map
+        self.psi_map
+        self.hessian_map
+
+class Hack_Gallens_NewPix(Hack_Gallens):
+    def __init__(self,new_pixel_num):
+        super().__init__()
+        # new pixel num
+        self.pixel_num = new_pixel_num
+        self.pixel_num_padd = new_pixel_num + 2*self.pad_pix
+
+        # update the resolution
+        old_pixelnum = gallens.pixel_num
+        self.deltaPix = gallens.deltaPix*old_pixelnum/self.pixel_num
+
+        
         # must rerun this
         self.alpha_map_padd = self._alpha_map(self._radec_padd)
         self.kappa_map_padd = self._kappa_map(self._radec_padd)
