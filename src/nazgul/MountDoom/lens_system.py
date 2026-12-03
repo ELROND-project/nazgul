@@ -654,16 +654,10 @@ def _get_lensed_image(alpha_map_fnct,
     assert gallens is not None or deltaPix is not None
     if _radec is None:
         _radec = gallens._radec
-    alpha_map_HR              = alpha_map_fnct(_radec=_radec)
-    # Downsample alpha_map to the imagenumerics grid resolution by interpolation
-    coord = _radec
-    if coord is None:
-        coord = gallens._radec
-    # the following are "flat" coordinates
+
+    # We compute it ""exactly"" (it's still by interpolating the alpha map, but handled by lenstornomy)
     coord_out   = imageNumerics.coordinates_evaluate
-    alpha_map_x = interpolate_map(map=alpha_map_HR[0],coord=coord,coord_out=coord_out)
-    alpha_map_y = interpolate_map(map=alpha_map_HR[1],coord=coord,coord_out=coord_out)
-    alpha_map   = alpha_map_x,alpha_map_y
+    alpha_map = alpha_map_fnct(_radec=coord_out)
     x_source_plane,y_source_plane = get_xy_source_plane(_radec=coord_out,alpha_map=alpha_map)
     
    
@@ -679,7 +673,6 @@ def _get_lensed_image(alpha_map_fnct,
         raise RuntimeError("Simulated observatory can not have higher resolution than baseline simulation") 
     image_sim = imageNumerics.re_size_convolve(source_light, unconvolved=unconvolved)
     return image_sim
-
 
 def compute_kw_critical_curve_caustics(alpha_x,
                                     alpha_y,
