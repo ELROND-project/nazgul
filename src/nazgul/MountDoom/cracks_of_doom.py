@@ -87,20 +87,27 @@ kwargs_sersic_ellipse_abs_mag = {'abs_magnitude':-21}|kwargs_sersic_ellipse_basi
 kwargs_source_default     = kwargs_sersic_ellipse_abs_mag
 source_model_list         = ['SERSIC_ELLIPSE']
 
-def get_kwargs_sourceSim(Sim,kwargs_source=None,lens=None):
+def get_kwargs_sourceSim(Sim,lens):
+    """
+    Convert (abs) magnitude in amplitude - from lens 
+    """
+    kwargs_source = lens.kwargs_source_def
+    z_source = lens.gallens.z_source
+    cosmo  = lens.cosmo
+    kw_sourceSim = _get_kwargs_sourceSim(Sim,kwargs_source=kwargs_source,z_source=z_source,cosmo=cosmo)
+    return kw_sourceSim 
+    
+def _get_kwargs_sourceSim(Sim,z_source,cosmo,kwargs_source=None):
     """
     Convert (abs) magnitude in amplitude 
     """
     if kwargs_source is None:
-        if lens is None:
-            kwargs_source = kwargs_source_default
-        else:
-            kwargs_source = lens.kwargs_source_def
+        kwargs_source = kwargs_source_default
     kwargs_source = dict(kwargs_source)
     if "abs_magnitude" in kwargs_source.keys():
         # convert absolute magnitude in apparent
         Mag = kwargs_source["abs_magnitude"]
-        dL  = lens.cosmo.luminosity_distance(lens.gallens.z_source)
+        dL  = cosmo.luminosity_distance(z_source)
         m = Mag + 5*np.log10(dL.to("pc").value/10)
         del kwargs_source["abs_magnitude"]
         kwargs_source["magnitude"] = m
@@ -530,14 +537,15 @@ class BasicLensPart(BasicGal):
     def _radec(self):
         #return util.make_grid(self.pixel_num,to_dimless(self.deltaPix))
         # obtain this from cropping _radec_padd: pixel identical
+        # note: they are centered on the pixel
         ra, dec = self._radec_padd
         crop = lambda a: util.image2array(self._crop_padd(util.array2image(a)))
         return crop(ra), crop(dec)
         
     @cached_property
     def _radec_padd(self):
+        # note: they are centered on the pixel
         return util.make_grid(self.pixel_num_padd,to_dimless(self.deltaPix))
-        
         
     @property
     def kw_extents(self):
