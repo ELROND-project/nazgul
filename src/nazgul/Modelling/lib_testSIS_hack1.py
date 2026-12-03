@@ -1,3 +1,4 @@
+from copy import deepcopy
 from nazgul.configurations import nazgul_path
 from pathlib import Path
 from python_tools.tools import mkdir,to_dimless
@@ -38,13 +39,23 @@ kw_lens_true_noLOS = [{'theta_E':     tE_in,
                          'center_x':    0.0, 
                          'center_y':    0.0}]
 class Hack_Gal():
-    
     gal_dir = nazgul_path/"RingBearer/Hack/Gal/"
     mkdir(gal_dir)
     simsuite = "ANL_TEST"
     sim = "SIS"
     snap = "0"
     name = "HackGalSIS"
+
+class Hack_Gal_EPL():
+    gal_dir = nazgul_path/"RingBearer/Hack/Gal_EPL/"
+    mkdir(gal_dir)
+    simsuite = "ANL_TEST"
+    sim = "EPL"
+    snap = "0"
+    name = "HackGalEPL"
+    gamma = 1.9
+    e1    = 0.1
+    e2    = -0.2
     
 class Hack_Gallens():
     Gal = Hack_Gal()
@@ -145,3 +156,27 @@ class Hack_Gallens():
     @property
     def hessian_map(self):
         return self._crop_padd(self.hessian_map_padd)
+
+
+class Hack_Gallens_EPL(Hack_Gallens):
+    def __init__(self):
+        super().__init__()
+        Gal = Hack_Gal_EPL()
+
+        _kw_lens_true_EPL = deepcopy(kw_lens_true_noLOS)
+        _kw_lens_true_EPL[0]["gamma"] = Gal.gamma
+        _kw_lens_true_EPL[0]["e1"] = Gal.e1
+        _kw_lens_true_EPL[0]["e2"] = Gal.e2
+        self._kw_lens_true = _kw_lens_true_EPL
+        self._lenslist = ["EPL"]
+        self._lensModel = LensModel(self._lenslist)
+        # must rerun this
+        self.alpha_map_padd = self._alpha_map(self._radec_padd)
+        self.kappa_map_padd = self._kappa_map(self._radec_padd)
+        self.psi_map_padd = self._psi_map(self._radec_padd)
+        self.hessian_map_padd = self._hessian(self._radec_padd)
+        # must rerun the property maps
+        self.alpha_map
+        self.kappa_map
+        self.psi_map
+        self.hessian_map
