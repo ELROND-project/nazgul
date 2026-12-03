@@ -91,18 +91,17 @@ def get_kwargs_sourceSim(Sim,lens):
     """
     Convert (abs) magnitude in amplitude - from lens 
     """
-    kwargs_source = lens.kwargs_source_def
+    kwargs_source = lens.kwargs_source
     z_source = lens.gallens.z_source
     cosmo  = lens.cosmo
     kw_sourceSim = _get_kwargs_sourceSim(Sim,kwargs_source=kwargs_source,z_source=z_source,cosmo=cosmo)
     return kw_sourceSim 
     
-def _get_kwargs_sourceSim(Sim,z_source,cosmo,kwargs_source=None):
+def _get_kwargs_sourceSim(Sim,z_source,cosmo,
+                          kwargs_source=kwargs_source_default):
     """
     Convert (abs) magnitude in amplitude 
     """
-    if kwargs_source is None:
-        kwargs_source = kwargs_source_default
     kwargs_source = dict(kwargs_source)
     if "abs_magnitude" in kwargs_source.keys():
         # convert absolute magnitude in apparent
