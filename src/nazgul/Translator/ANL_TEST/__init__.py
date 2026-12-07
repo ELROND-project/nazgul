@@ -3,7 +3,7 @@ simsuite_name = "ANL_TEST"
 simsuite_short_name ="ANLT"
 
 # Available simulations:
-sim     = ["SIS","SIE"]
+sim     = ["SIS","SIE","EPL"]
 
 # Define name of accepted particles
 part_type_list = ["part"]

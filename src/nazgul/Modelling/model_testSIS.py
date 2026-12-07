@@ -125,10 +125,7 @@ def _get_kwargs_params(lens,los_included=True):
 
 
 
-
-n_smpl = int(1e7)
-tE_in = 1.5 # arcsec
-z_lens = 0.2
+from nazgul.Modelling.lib_test import  n_smpl ,tE_in,z_lens
 
 def _create_SIS_gallens(n_smpl=n_smpl,
                        kwlens_part_AS=default_kwlens_part_ASTA,

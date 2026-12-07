@@ -17,5 +17,8 @@ def get_galname(kw_gal,**kwargs):
     elif prof == "SIE":
         galname += f"_e1{kw_gal['e1']}_e2{kw_gal['e2']}"
         return galname+hash_kwg
+    elif prof == "EPL":
+        galname += f"gamma_{kw_gal['gamma']}_e1{kw_gal['e1']}_e2{kw_gal['e2']}"
+        return galname+hash_kwg
     else:
-        raise ValueError("kw_gal['profile'] either SIS or SIE, not "+prof)
+        raise ValueError("kw_gal['profile'] either SIS, SIE or EPL, not "+prof)
