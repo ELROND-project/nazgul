@@ -71,8 +71,7 @@ class LensSystem(BasicGal):
     # the following are model-run dependent
     _attributes_not_to_store= ["model_res_dir",
                                "deltaPix",
-                               "pixel_num",
-                               "image_true"]
+                               "pixel_num"]
     def __init__(self,
                  lensFuel,
                  kwargs_gallens,     
@@ -168,8 +167,15 @@ class LensSystem(BasicGal):
         
         try:
             kw_truths_old = load_whatever(self.path_kw_truths)
+            # add a hidden switch to ignore truth check 
+            check_truth = not getattr(self,"_ignore_truth",False)
             if not dict_equal(kw_truths,kw_truths_old):
-                raise RuntimeError(f"Truths value have changed since last time\nNew: \n{kw_truths}\nOld: \n{kw_truths_old}\nFile: \n{self.path_kw_truths}") 
+                if check_truth:
+                    raise RuntimeError(f"Truths value have changed since last time\nNew: \n{kw_truths}\nOld: \n{kw_truths_old}\nFile: \n{self.path_kw_truths}") 
+                else:
+                    warnings.warn("We have different truths than the original, but I was instructed to ignore this. Be careful")
+                    # We still store it just in case
+                    raise FileNotFoundError
             else:
                 print("Truths already present and consistent, not updating them")
         except FileNotFoundError:
@@ -575,7 +581,6 @@ class LensSystem(BasicGal):
     def get_lensed_image(self,Sim,unconvolved=True):
         # We convert the magnitude into amplitude
         kwargs_source = get_kwargs_sourceSim(Sim,
-                                      self.kwargs_source,
                                       lens=self)
         kwargs_source_list         = [kwargs_source]
         imageNumerics,sourceModel = get_imageNumerics(Sim=Sim,return_sourceModel=True)

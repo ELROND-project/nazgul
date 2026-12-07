@@ -18,15 +18,51 @@ cnty     = 0
 q,phi    = .3,0
 e1,e2    = phi_q2_ellipticity(phi=phi,q=q)
 
+gamma_epl = 1.9
+
+def sample_1part(theta_E=theta_E,
+                z_lens=z_lens,
+                z_source=z_source,
+                cosmo=default_cosmo,
+                cntx=cntx,cnty=cnty,
+                rnd_seed=42
+                ):
+    # A single point mass
+    RAs          =  [cntx]
+    DECs         =  [cnty]
+    samples_arcs = np.array([RAs,DECs])*u.arcsec
+
+    arcXkpc      = cosmo.arcsec_per_kpc_proper(z_lens) # ''/kpc
+    samples      = samples_arcs/arcXkpc # kpc
+
+    # theta_E must be connected to the mass scale, as it only scales up and down the kappa
+    kwargs_lens_PM  = [{'theta_E' : to_dimless(theta_E), 
+                        'center_x': cntx, 
+                        'center_y': cnty}] 
+
+    
+    # note the discussion on Notion: SIS sampling:easy!
+    Sigma_Crit_arcs2 = SigCrArc2(cosmo=cosmo,z_lens=z_lens,z_source=z_source)
+
+    M_pm     = Sigma_Crit_arcs2 *np.pi*(ensure_unit(theta_E,u.arcsec)**2)
+    M_pm_sun = M_pm.to("Msun")
+
+    M_pm_sun = ensure_unit(M_pm_sun,u.Msun)
+
+    return kwargs_lens_PM,M_pm_sun,samples
+    
 def sample_SIS(n_smpl=n_smpl,
                 theta_E=theta_E,
                 z_lens=z_lens,
                 z_source=z_source,
                 theta_max=None,
                 cosmo=default_cosmo,
-                cntx=cntx,cnty=cnty):
+                cntx=cntx,cnty=cnty,
+                rnd_seed=42):
     if theta_max is None:
         theta_max = 4*theta_E
+    # fix rnd seed for reproducibility
+    np.random.seed(rnd_seed)
     phi,theta    = np.random.uniform([0,0],[2*np.pi,to_dimless(theta_max)],size=(n_smpl,2)).T
     RAs          = theta*np.cos(phi) +cntx
     DECs         = theta*np.sin(phi) +cnty
@@ -57,13 +93,17 @@ def sample_SIE(n_smpl=n_smpl,
                 theta_max=None,
                 cosmo=default_cosmo,
                 cntx=cntx,cnty=cnty,
-                e1=e1,e2=e2):
+                e1=e1,e2=e2,
+                rnd_seed=42):
     """
     Sample a SIE distribution with particles with the same mass and returns inputs for Translator 
     """
+    
     phi_ell,q_ell = ellipticity2phi_q(e1,e2)
     if theta_max is None:
         theta_max = 4*theta_E/q_ell
+    # fix rnd seed for reproducibility
+    np.random.seed(rnd_seed)
     phi,theta    = np.random.uniform([0,0],[2*np.pi,to_dimless(theta_max)],size=(n_smpl,2)).T
     RAs_sis       = theta*np.cos(phi) 
     DECs_sis      = theta*np.sin(phi)
@@ -75,7 +115,6 @@ def sample_SIE(n_smpl=n_smpl,
     y_ell = DECs_sis * q_ell
     rot_m = np.array([[np.cos(phi_ell),-np.sin(phi_ell)],
                       [np.sin(phi_ell),np.cos(phi_ell)]])
-    x,y = np.dot(np.array([x_ell,y_ell]).T,rot_m).T
     x =  np.cos(phi_ell) * x_ell - np.sin(phi_ell) * y_ell
     y =  np.sin(phi_ell) * x_ell + np.cos(phi_ell) * y_ell
 
@@ -90,9 +129,9 @@ def sample_SIE(n_smpl=n_smpl,
     # theta_E must be connected to the mass scale, as it only scales up and down the kappa
     kwargs_lens_SIE  = [{'theta_E' : to_dimless(theta_E), 
                          'e1': e1,
-                         'e2':e2,
-                        'center_x': cntx, 
-                        'center_y': cnty}] 
+                         'e2': e2,
+                         'center_x': cntx, 
+                         'center_y': cnty}] 
 
     # note the discussion on Notion: SIS sampling:easy!
     Sigma_Crit_arcs2 = SigCrArc2(cosmo=cosmo,z_lens=z_lens,z_source=z_source)
@@ -104,6 +143,62 @@ def sample_SIE(n_smpl=n_smpl,
     Mscale_sun = ensure_unit(Mscale_sun,u.Msun)
     
     return kwargs_lens_SIE,Mscale_sun,samples
+
+def sample_EPL(n_smpl=n_smpl,
+                theta_E=theta_E,
+                gamma=gamma_epl,
+                z_lens=z_lens,
+                z_source=z_source,
+                theta_max=None,
+                cosmo=default_cosmo,
+                cntx=cntx,cnty=cnty,
+                e1=e1,e2=e2,
+                rnd_seed=42):
+    """
+    Sample a EPL distribution with particles with the same mass and returns inputs for Translator 
+    """
+    
+    phi_ell,q_ell = ellipticity2phi_q(e1,e2)
+    if theta_max is None:
+        theta_max = 4*theta_E/q_ell
+    # fix rnd seed for reproducibility
+    rng = np.random.default_rng(rnd_seed)
+    phi_ell, q_ell = ellipticity2phi_q(e1, e2)
+    if theta_max is None:
+        theta_max = 4*theta_E          # now an area-preserving radius m'
+    
+    theta   = theta_max * rng.random(n_smpl)**(1/(3-gamma))
+    phi     = rng.uniform(0, 2*np.pi, n_smpl)
+    
+    RA  = theta*np.cos(phi)/np.sqrt(q_ell)
+    DEC = theta*np.sin(phi)*np.sqrt(q_ell)
+    
+    RAs_epl  = RA*np.cos(phi_ell) - DEC*np.sin(phi_ell) + cntx
+    DECs_epl = RA*np.sin(phi_ell) + DEC*np.cos(phi_ell) + cnty
+
+    samples_arcs = np.array([RAs_epl,DECs_epl])*u.arcsec
+
+    arcXkpc      = cosmo.arcsec_per_kpc_proper(z_lens) # ''/kpc
+    samples      = samples_arcs/arcXkpc # kpc
+
+    # theta_E must be connected to the mass scale, as it only scales up and down the kappa
+    kwargs_lens_EPL  = [{'theta_E' : to_dimless(theta_E),
+                         'gamma':gamma,
+                         'e1': e1,
+                         'e2': e2,
+                        'center_x': cntx, 
+                        'center_y': cnty}] 
+
+    Sigma_Crit_arcs2 = SigCrArc2(cosmo=cosmo,z_lens=z_lens,z_source=z_source)
+    # mass: no 1/q_ell factor
+    theta_E = ensure_unit(theta_E,u.arcsec)
+    theta_max = ensure_unit(theta_max,u.arcsec)
+    
+    Mmax = Sigma_Crit_arcs2*np.pi*(theta_E**(gamma-1))*(theta_max**(3-gamma))
+    Mscale_sun = Mmax.to("Msun")/n_smpl
+    Mscale_sun = ensure_unit(Mscale_sun,u.Msun)
+    
+    return kwargs_lens_EPL,Mscale_sun,samples
 
 # From here on - adapted to nazgul pipeline
 from pathlib import Path
@@ -152,31 +247,33 @@ def get_all_SPG(**kw_galpart):
 class SimPartGal(BasicPartGal):
     _large_attributes_setup  = ["samples"]
     _large_attributes_unpack = []
-    # Fix random seed to obtain always the same sample
-    np.random.seed(0)
-
+    
     # fix all cosmo params
     cosmo    = default_cosmo
-    z_source = z_source
     snap     = 0
     
-    def __init__(self,sim=sim[0],n_smpl=n_smpl,theta_E=theta_E,z_lens=z_lens,e1=None,e2=None):
+    def __init__(self,sim=sim[0],n_smpl=n_smpl,theta_E=theta_E,z_lens=z_lens,z_source=z_source,rnd_seed=42,
+                 e1=None,e2=None,gamma=None):
         #cosmo=default_cosmo,z_lens=z_lens,z_source=z_source
-        self.n_smpl  = int(n_smpl)
-        self.theta_E = theta_E
-        self.profile = sim
-        self.sim     = sim
-        if self.profile=="SIE":
-            self.e1  = e1
-            self.e2  = e2
-        self.gal_dir = get_gal_dir(kw_gal=self.kwargs_gal,
+        self.n_smpl   = int(n_smpl)
+        self.theta_E  = theta_E
+        self.profile  = sim
+        self.sim      = sim
+        if self.profile=="SIE" or self.profile=="EPL":
+            self.e1   = e1
+            self.e2   = e2
+            if self.profile=="EPL":
+                self.gamma = gamma
+        self.z_lens   = z_lens
+        self.z_source = z_source
+        self.z        = z_lens
+        self.rnd_seed = rnd_seed
+        self.gal_dir  = get_gal_dir(kw_gal=self.kwargs_gal,
                                    snap=self.snap,
                                    sim=self.sim,
                                    subsim=None,
                                    simsuite=simsuite_name)
         mkdir(self.gal_dir)
-        self.z_lens  = z_lens
-        self.z       = z_lens
 
         self.N_part = n_smpl
         
@@ -190,11 +287,17 @@ class SimPartGal(BasicPartGal):
     @property
     def kwargs_gal(self):
         kwargs_gal = {"theta_E":self.theta_E,
-                            "n_smpl":self.n_smpl,
-                            "profile":self.profile}
-        if self.profile=="SIE":
+                        "n_smpl":self.n_smpl,
+                        "profile":self.profile,
+                        "z_source":self.z_source,
+                        "z_lens":self.z_lens,
+                        "rnd_seed":self.rnd_seed,
+                        "cosmo":self.cosmo}
+        if self.profile in ["SIE","EPL"] :
             kwargs_gal["e1"] =self.e1
             kwargs_gal["e2"] =self.e2
+            if self.profile=="EPL":
+                kwargs_gal["gamma"] =self.gamma
         return kwargs_gal
     def _identity(self):
         Id = (self._type_id,self.sim,self.profile,self.name)
@@ -214,15 +317,34 @@ class SimPartGal(BasicPartGal):
             self.kwargs_lens,self.Mscale_sun,self.samples = sample_SIS(n_smpl=self.n_smpl,
                                                                   theta_E = self.theta_E,
                                                                   z_lens = self.z_lens,
-                                                                  z_source = self.z_source)
+                                                                  z_source = self.z_source,
+                                                                  rnd_seed=self.rnd_seed)
         elif self.profile=="SIE":
             self.kwargs_lens,self.Mscale_sun,self.samples = sample_SIE(n_smpl=self.n_smpl,
                                                                   theta_E = self.theta_E,
                                                                   z_lens = self.z_lens,
                                                                   z_source = self.z_source,
                                                                   e1 = self.e1,
-                                                                  e2 = self.e2)
+                                                                  e2 = self.e2,
+                                                                  rnd_seed=self.rnd_seed)
+        elif self.profile=="EPL":
+            self.kwargs_lens,self.Mscale_sun,self.samples = sample_EPL(n_smpl=self.n_smpl,
+                                                                  theta_E = self.theta_E,
+                                                                  gamma = self.gamma,
+                                                                  z_lens = self.z_lens,
+                                                                  z_source = self.z_source,
+                                                                  e1 = self.e1,
+                                                                  e2 = self.e2,
+                                                                  rnd_seed=self.rnd_seed)
+        elif self.profile=="PM":
+            self.n_smpl = 1
+            self.N_part = 1
+            self.kwargs_lens,self.Mscale_sun,self.samples = sample_1part(theta_E = self.theta_E,
+                                                                  z_lens = self.z_lens,
+                                                                  z_source = self.z_source,
+                                                                  rnd_seed=self.rnd_seed)
         self.M_tot  = self.n_smpl*self.Mscale_sun
+        
     def store_gal(self,update=True):
         # store class instance 
         store_class(self,path=self.dill_path_abs(),update=update)
