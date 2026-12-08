@@ -26,6 +26,10 @@ lensfuel_los_gal_optimistic_band_largeLOS = LensFuel("LOSGal_optimisticObs_large
                                             kwargs_add_lenses=kw_los_gal_invert)
 
 
+lensfuel_los_gal_optimistic_band_noLOS = LensFuel("LOSGal_optimisticObs_noLOS",
+                                            band_obs = band_obs_optimistic,
+                                            kwargs_add_lenses=None)
+
 
 def get_kwargs_params(*args,**kwargs):
     # this is 1:1 with model_REF, just made to match the code
