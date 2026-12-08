@@ -23,6 +23,11 @@ empty_kwargs_add_lenses = {"lens_model_list":[],"kwargs_lens":[]}
 #def empty_get_kw_add_lenses(*args,**kwargs):
 #    return empty_kwargs_add_lenses
 
+# how to sample the source position
+# default/standard: uniformily sampled within tangential and critical curve 
+std_kw_sampling_source = dict(sampling_type="within_tan_and_rad")
+# possible options:  within_tan_and_rad, within_tan, gauss_around_MAD (add 'sigma_source_pos' key), behind_MAD or fixed (add 'source_pos' key)
+
 # eg: lens_fuel_LOS = LensFuel("LOS",get_kw_add_lenses=los_kw_add)
 class LensFuel(BasicClass):
     def __init__(self,
@@ -31,6 +36,7 @@ class LensFuel(BasicClass):
                  band_true=std_band_true,
                  source_model_list=std_source_model_list,
                  kwargs_source_init=std_kwargs_source_init, 
+                 kw_sampling_source=std_kw_sampling_source,
                  kwargs_add_lenses=None,
                  get_kw_add_lenses=None
                  ):
