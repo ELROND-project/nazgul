@@ -350,22 +350,18 @@ class LensSystem(BasicGal):
     ########################
     
     def _alpha_map(self,_radec=None):
-        if self.kwargs_add_lenses == empty_kwargs_add_lenses:
-            return self.gallens._alpha_map(_radec=_radec)
         if _radec is None:
             _radec = self.gallens._radec
-        print("Computing lensing alpha map...")
+        print("Computing lensing alpha map from LensModel...")
         _ra,_dec = _radec
         alpha_x,alpha_y = self.lens_model.alpha(_ra, _dec, self.kwargs_lens)
         alpha_x,alpha_y = array2image(alpha_x),array2image(alpha_y)
         return alpha_x,alpha_y
 
     def _psi_map(self,_radec=None):
-        print("Computing lensing PM potential...")
-        if self.kwargs_add_lenses == empty_kwargs_add_lenses:
-            return self.gallens._psi_map(_radec=_radec)
         if _radec is None:
             _radec = self.gallens._radec #arcsecs  
+        print("Computing lensing PM potential  from LensModel...")
         _ra,_dec = _radec
         psi = self.lens_model.potential(_ra, _dec, self.kwargs_lens)
         psi = array2image(psi)
@@ -439,9 +435,6 @@ class LensSystem(BasicGal):
         of the alpha map
         """
         print("Computing hessian as gradient of the deflection map...")
-        # Can be now computed also beyond the cutout
-        if self.kwargs_add_lenses == empty_kwargs_add_lenses:
-            return self.gallens._hessian(_radec=_radec)
         if _radec is None:
             _radec          = self.gallens._radec
         alpha_x,alpha_y = self.alpha_map(_radec=_radec)
@@ -562,7 +555,7 @@ class LensSystem(BasicGal):
                     print(f"Pre-computed source position did not have the same additional lens parameters:\nOld:\n{old_kw_add_lens}\nNew\n{self.kwargs_add_lenses}")
                 raise RuntimeError() 
         except:
-            ra_source,dec_source = _sample_source_pos(self,_radec=_radec)
+            ra_source,dec_source = _sample_source_pos(self,kw_sampling_source=self.lensFuel.kw_sampling_source,_radec=_radec)
             kw_sampled_source_pos = {"ra_source":ra_source,"dec_source":dec_source,
                                      "kwargs_add_lenses":self.kwargs_add_lenses}
             with open(res_path,"wb") as f:
@@ -876,7 +869,7 @@ def get0_index(map,pixel_num):
     # not the inverted order
     return ix,iy
 
-def _sample_source_pos(lens,_radec=None):
+def _sample_source_pos_within_caustics(lens,caustics="both",_radec=None):
     """
     Sample the source position within the tangential and radial caustics
     Note: we could restrict to within only tang. 
@@ -931,9 +924,20 @@ def _sample_source_pos(lens,_radec=None):
         
         # accept if inside the hull (if smooth) or 
         # within a sigma of the mean if not smooth
-        if accept_rad(x_cnd,y_cnd) and accept_tan(x_cnd,y_cnd):
-            ra_source,dec_source = x_cnd,y_cnd
-            break
+        if caustics =="both":
+            if accept_rad(x_cnd,y_cnd) and accept_tan(x_cnd,y_cnd):
+                ra_source,dec_source = x_cnd,y_cnd
+                break
+        elif caustics =="tan":
+            if accept_tan(x_cnd,y_cnd):
+                ra_source,dec_source = x_cnd,y_cnd
+                break
+        elif caustics =="rad":
+            if accept_rad(x_cnd,y_cnd):
+                ra_source,dec_source = x_cnd,y_cnd
+                break
+        else:
+            raise RuntimeError(f"Caustics can be rad, tan or both, not {caustics}")
     if ra_source is None:
         print(x_bounds)
         print(y_bounds)
@@ -941,6 +945,22 @@ def _sample_source_pos(lens,_radec=None):
         _plot_caustics(kw_caustics,dir_res=dir_debug)
         raise RuntimeError("Failed to sample a source position")
     return ra_source,dec_source
+
+def _sample_source_pos(lens,kw_sampling_source,radec=None):
+    sampling_type = kw_sampling_source["sampling_type"]
+    if sampling_type == "within_tan_and_rad":
+        return _sample_source_pos_within_caustics(lens,caustics="both",radec=radec)
+    elif sampling_type == "within_tan":
+        return _sample_source_pos_within_caustics(lens,caustics="tan",radec=radec)
+    elif sampling_type == "gauss_around_MAD":
+        sigma_source_pos = kw_sampling_source["sigma_source_pos"]
+        return tuple(np.random.normal([0,0],sigma_source_pos,(2))) # to avoid numerical issue w 0,0
+    elif sampling_type == "behind_MAD":
+        return 1e-9,1e-9 # to avoid numerical issue w 0,0
+    elif sampling_type == "fixed":
+        return kw_sampling_source["source_pos"]
+    else:
+        raise RuntimeError(f"sampling_type can be within_tan_and_rad, within_tan, gauss_around_MAD, behind_MAD or fixed, not {sampling_type}")
 
 def _plot_caustics(kw_caustics,dir_res=tmp_dir):
     plt.close()
