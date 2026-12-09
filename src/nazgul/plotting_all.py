@@ -10,6 +10,11 @@ from nazgul.stat_lenses import get_all_gallens,get_catdir_stat
 from nazgul.Translator import std_sim,std_simsuite,std_subsim
 from nazgul.MountDoom.lens_system import LensSystem
 
+from matplotlib import rc
+rc('text', usetex=True)
+rc('font', family='serif')
+rc('font', size=18)
+
 def auto_grid(n):
     ncols = np.ceil(np.sqrt(n))
     nrows = np.ceil(n / ncols)

@@ -20,6 +20,8 @@ from nazgul.Modelling.lib_models import get_red_chi2,get_model_plot,plot_modelpl
 from nazgul.Modelling.pathfinder import get_res_dir
 from nazgul.pathfinder import results_dir
 
+from nazgul.project_gal import ProjGal,get_rough_thetaE #get_min_z_source
+
 profile_dir = results_dir/"profiles"
 mkdir(profile_dir)
 
@@ -38,7 +40,8 @@ class ProfileLens:
                  kw_sim=std_kw_sim,
                  kwargs_lenssystem={},
                  check_if_workin_on_it=True,
-                 verbose=False):
+                 verbose=False,
+                 kwargs_gal=None):
         
         self.model  = model
         self.snap   = snap
@@ -46,12 +49,14 @@ class ProfileLens:
         self.gal    = ultimate_gal_loader(name,
                         snap=snap,
                         kw_sim=kw_sim,
-                        verbose=verbose)
+                        verbose=verbose,
+                        **kwargs_gal)
         self.lens = ultimate_gallens_loader(name=name,
                         snap=snap,
                         prj=prj,
                         kw_sim=kw_sim,
-                        verbose=verbose)
+                        verbose=verbose,
+                        **kwargs_gal)
         
         self.lensfuel = get_lensfuel(model=model)
         
@@ -66,17 +71,18 @@ class ProfileLens:
         # convert truths in something comparable to the model parameters
         self.lens_system.kw_truths = _standardise_truths(kw_truths)
         #self.lens_system.kw_ugly_truths = _standardise_truths(kw_truths,pretty=False)
-        try:
-            model_res_dir = _get_gallens_model_res_dir(name,model=model,snaps=[snap],kw_sim=self.kw_sim,
-                                              check_if_workin_on_it=check_if_workin_on_it)
-        except RuntimeError:
-            model_res_dir = None   
-            warnings.warn("No lens model results found")
+        #try:
+        model_res_dir = _get_gallens_model_res_dir(name,model=model,snaps=[snap],kw_sim=self.kw_sim,
+                                          check_if_workin_on_it=check_if_workin_on_it)
         self.lens_system.model_res_dir = model_res_dir
         ### where to store it
         self.savedir = get_res_dir(profile_dir,run_type=0,**kw_sim)/self.name
         mkdir(self.savedir)
-    
+        
+        #except RuntimeError:
+        #    model_res_dir = None   
+        #    warnings.warn("No lens model results found")
+
     def __getattr__(self,name):
         # lazily import all attributs from lens_system
         return getattr(self.lens_system,name)
@@ -393,7 +399,20 @@ class ProfileLens:
         #axis[-1][-1].remove()
         fig.tight_layout()
         return fig
+        
+    def show_Sigma1D_prof(self):
+        proj_index = self.lens.proj_index
+        GalProj    = ProjGal(self.gal,proj_index)
+        
+        kw_2Ddens = GalProj.dens_map_AMR(verbose=self.verbose,get_princ_ax=False)
 
+        fig,tE = get_rough_thetaE(kw_2Ddens,
+                                  cosmo=self.lens.cosmo,
+                                  z_lens=self.lens.z_lens,
+                                  z_source=self.lens.z_source,
+                                  nm_sigmaplot=None)
+        return fig
+        
     def get_red_chi2(self):
         if self.modelPlot is None:
             warnings.warn("No lens model results found")

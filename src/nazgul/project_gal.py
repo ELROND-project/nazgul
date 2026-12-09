@@ -95,7 +95,25 @@ class ProjGal:
             # (rather, could be) a lens
             is_lens = True
         return is_lens      
-
+    ########################
+    def dens_map_AMR(self,verbose=True,get_princ_ax=True):
+        # Read particles ONCE
+        # kwargs of Msun, XYZ in kpc (explicitely) centered around Centre of Mass (CM)
+        kw_parts       = Gal2kwMXYZ(self)
+        # Project the particles 
+        kw_parts_proj = project_kw_parts(kw_parts=kw_parts,proj_index=self.proj_index)
+    
+        if get_princ_ax:
+            principal_axes_2D = get_principal_axis_2D(kw_parts_proj)
+    
+        # compute 2D density AMR density map (parallelised)
+        kw_2Ddens = dens_map_AMR(kw_parts_proj=kw_parts_proj,
+                                  verbose=verbose)
+        del kw_parts_proj
+        if get_princ_ax:
+            return kw_2Ddens,principal_axes_2D
+        else:
+            return kw_2Ddens
 
 def proj_parts(kw_parts,proj_index):    
     Xs,Ys,Zs = kw_parts["Xs"],kw_parts["Ys"],kw_parts["Zs"]
@@ -172,29 +190,14 @@ def project_Gal(GalProj,z_source_max,sample_z_source,min_thetaE,
     # else compute it
     if arcXkpc is None:
         arcXkpc = GalProj.cosmo.arcsec_per_kpc_proper(Gal.z)
-  
-    # Read particles ONCE
-    # kwargs of Msun, XYZ in kpc (explicitely) centered around Centre of Mass (CM)
-    kw_parts       = Gal2kwMXYZ(GalProj)
+
 
     min_thetaE_kpc = min_thetaE/arcXkpc 
     proj_supercrit = False
     proj_index = GalProj.proj_index
     kw_proj = {"proj_index":proj_index}
 
-    # Project the particles 
-    kw_parts_proj = project_kw_parts(kw_parts=kw_parts,proj_index=proj_index)
-
-    principal_axes_2D = get_principal_axis_2D(kw_parts_proj)
-
-    # compute 2D density AMR density map (parallelised)
-    kw_2Ddens = dens_map_AMR(kw_parts_proj=kw_parts_proj,
-                              verbose=verbose)
-
-    # From this point on kw_parts and kw_parts_proj are not used anymore
-    # explicitely free memory
-    del kw_parts
-    del kw_parts_proj
+    kw_2Ddens,principal_axes_2D = GalProj.dens_map_AMR(verbose=verbose,get_princ_ax=True)
     
     savenameSigmaEnc =GalProj.proj_dir/f"Sigma_enc_proj{proj_index}.png"
 
@@ -479,9 +482,12 @@ def get_rough_thetaE(kw_2Ddens,cosmo,z_lens,z_source,
     Ds      = cosmo.angular_diameter_distance(z_source).to("Mpc")
     Dds     = cosmo.angular_diameter_distance_z1z2(z_lens,z_source).to("Mpc") 
     kw_Ddds = {"Dd":Dd,"Dds":Dds,"Ds":Ds}
-    return theta_E_from_AMR_densitymap(kw_2Ddens=kw_2Ddens,
-                                       nm_sigmaplot=nm_sigmaplot,
-                                       fig_Sig=fig_Sig,**kw_Ddds)
+    kw_theta_E = kw_theta_E_from_AMR_densitymap(kw_2Ddens=kw_2Ddens,**kw_Ddds)
+
+    plot_SigEnc_theta_E(kw_theta_E,fig_Sig=fig_Sig,nm_sigmaplot=nm_sigmaplot)
+
+    return kw_theta_E["theta_E"]
+    
 
 def cells2SigEnclRad(kw_2Ddens):
     
@@ -543,7 +549,7 @@ def cells2MRad(kw_2Ddens):
     return r_sorted,m_sorted,area_sorted
     
     
-def theta_E_from_AMR_densitymap(kw_2Ddens, Dd, Ds, Dds,fig_Sig=None,nm_sigmaplot="Sigma_AMR.png"):
+def kw_theta_E_from_AMR_densitymap(kw_2Ddens, Dd, Ds, Dds):
     # Critical density
     Sigma_crit = (const.c**2 / (4*np.pi*const.G) * (Ds/(Dd*Dds))).to("Msun/kpc^2")
     # Physical scale of 1 arcsec at Dd
@@ -552,32 +558,48 @@ def theta_E_from_AMR_densitymap(kw_2Ddens, Dd, Ds, Dds,fig_Sig=None,nm_sigmaplot
     r_sorted,Sigma_encl = cells2SigEnclRad(kw_2Ddens)
     # theta
     theta = r_sorted*arcXkpc
+    
+    theta_E = np.interp(Sigma_crit.value, Sigma_encl.value[::-1], theta[::-1].value)*theta.unit
+    print("theta_E_arcsec found",short_SciNot(np.round(theta_E,2)))
+
+    kw_theta_E = {"Sigma_crit":Sigma_crit,"Sigma_encl":Sigma_encl,
+                  "theta":theta,"theta_E":theta_E,"arcXkpc":arcXkpc}
+    return kw_theta_E
+
+def plot_SigEnc_theta_E(kw_theta_E,fig_Sig=None,nm_sigmaplot="Sigma_AMR.png"):
+    Sigma_crit = kw_theta_E["Sigma_crit"] 
+    Sigma_encl = kw_theta_E["Sigma_encl"] 
+    theta      = kw_theta_E["theta"] 
+    theta_E    = kw_theta_E["theta_E"] 
+    arcXkpc    = kw_theta_E["arcXkpc"] 
 
     Sigma_crit_arcsec2 = Sigma_crit/(arcXkpc**2)
     Sigma_encl_arc2    = Sigma_encl/(arcXkpc**2)
 
     assert Sigma_crit_arcsec2.unit==Sigma_encl_arc2.unit
     
-    thetaE = np.interp(Sigma_crit_arcsec2.value, Sigma_encl_arc2.value[::-1], theta[::-1].value)*theta.unit
-    print("theta_E_arcsec found",short_SciNot(np.round(thetaE,2)))
     if fig_Sig is None:
         fig,ax = plt.subplots(1)
         ax.set_xlabel(r'$\theta$ ["]')
-        ax.set_ylabel(r"$\Sigma$ ["+str(Sigma_encl.unit)+"]")
-        ax.set_title(r"$\Sigma_{encl}$")
-        ax.plot(theta,Sigma_encl,c="k")
+        ax.set_ylabel(r"$\Sigma$ ["+str(Sigma_encl_arc2.unit)+"]")
+        ax.set_title(r"$\Sigma_{\rm{encl}}$")
+        ax.plot(theta,Sigma_encl_arc2,c="k")
     else:
         fig = fig_Sig
-    fig.axes[0].axhline(Sigma_crit_arcsec2.value,ls="-.",c="r",label=r"$\Sigma_{crit}$ "+" ["+str(Sigma_crit_arcsec2.unit)+"]= "+ str(short_SciNot(Sigma_crit_arcsec2.value)))
-    fig.axes[0].axvline(to_dimless(thetaE),label=r"$\theta_E$="+str(short_SciNot(thetaE)),ls="-",c="b")
+    fig.axes[0].axhline(Sigma_crit_arcsec2.value,ls="-.",c="r",label=r"$\Sigma_{\rm{crit}}$  = "+ str(short_SciNot(Sigma_crit_arcsec2.value)) +" ["+str(Sigma_crit_arcsec2.unit)+"]")
+    fig.axes[0].axvline(to_dimless(theta_E),label=r"$\theta_E$ ="+str(short_SciNot(theta_E.value))+ ' "',ls="-",c="b")
     fig.axes[0].legend()
     # enforce a cutout of 5 thetaE
-    fig.axes[0].set_xlim(0,5*to_dimless(thetaE))
-    
-    print(f"Saving {nm_sigmaplot}")
-    fig.savefig(nm_sigmaplot)
-    plt.close(fig)
-    return thetaE
+    fig.axes[0].set_xlim(0,5*to_dimless(theta_E))
+    fig.axes[0].set_yscale("log")
+
+    if nm_sigmaplot is not None:
+        print(f"Saving {nm_sigmaplot}")
+        fig.savefig(nm_sigmaplot)
+        plt.close(fig)
+        return None
+    else:
+        return fig
     
 def Gal2MRADEC(Gal,proj_index,arcXkpc):
     kw_parts = Gal2kwMXYZ(Gal)
